@@ -5,26 +5,63 @@ import {
   TouchableOpacity,
   TextInput,
 } from 'react-native';
-import React, { useState } from 'react';
-import { insertCourse } from '../../db/Database';
+import React, { useEffect, useState } from 'react';
+import { insertCourse, updateCourse } from '../../db/Database';
+import { useNavigation, useRoute } from '@react-navigation/native';
 
 const AddCourses = () => {
-  const [name, setName] = useState('');
-  const [fees, setFees] = useState('');
+  const { params } = useRoute();
+  const navigation = useNavigation();
+  const [name, setName] = useState(
+    params.type === 'edit' ? params.data.name : '',
+  );
+  const [fees, setFees] = useState(
+    params.type === 'edit' ? params.data.fees + '' : '',
+  );
+  const [message, setMessage] = useState({
+    type: '',
+    msg: '',
+  });
+
+  useEffect(() => {
+    if (params.type === 'edit') {
+      navigation.setOptions({ title: 'Update Course' });
+    }
+  }, [params.type]);
 
   const addCourse = () => {
-    insertCourse(
-      name,
-      parseInt(fees),
-      res => {
-        console.log(res, 'res');
-        setFees('');
-        setName('');
-      },
-      err => {
-        console.log('err', err);
-      },
-    );
+    setMessage({
+      type: '',
+      msg: '',
+    });
+    if (params.type !== 'edit') {
+      insertCourse(
+        name,
+        parseInt(fees),
+        res => {
+          setFees('');
+          setName('');
+          setMessage({ type: 'success', msg: 'course added successfully' });
+        },
+        err => {
+          setMessage({ type: 'error', msg: err });
+        },
+      );
+    } else {
+      updateCourse(
+        params.data.id,
+        name,
+        parseInt(fees),
+        res => {
+          setFees('');
+          setName('');
+          setMessage({ type: 'success', msg: 'course updated successfully' });
+        },
+        err => {
+          setMessage({ type: 'error', msg: err });
+        },
+      );
+    }
   };
 
   return (
@@ -41,8 +78,22 @@ const AddCourses = () => {
         placeholder="Enter Fees"
         style={styles.input}
       />
+      {message.msg != '' && (
+        <Text
+          style={[
+            {
+              color: message.type === 'error' ? 'red' : 'green',
+            },
+            styles.msg,
+          ]}
+        >
+          {message.msg}
+        </Text>
+      )}
       <TouchableOpacity style={styles.submitBtn} onPress={() => addCourse()}>
-        <Text style={styles.btnText}> Submit Course</Text>
+        <Text style={styles.btnText}>
+          {params.type === 'edit' ? 'Update Course' : 'Submit Course'}
+        </Text>
       </TouchableOpacity>
     </View>
   );
@@ -55,6 +106,11 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  msg: {
+    alignSelf: 'flex-start',
+    marginLeft: 30,
+    marginTop: 10,
   },
   input: {
     width: '90%',
